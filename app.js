@@ -874,7 +874,7 @@ async function vCadastros() {
   $('#conteudo').innerHTML = '<div class="titulo"><h1>Cadastros</h1><div class="acoes">' + (temQR ? '<button class="btn" onclick="etiquetasQR()">' + iconeQR() + 'Imprimir etiquetas QR</button>' : '') +
     '<button class="btn pri" onclick="formCad(\'' + atual + '\')">Novo</button></div></div>' +
     '<div class="chips">' + tabs.map(t => '<button class="' + (t.tabela === atual ? 'on' : '') + '" onclick="S.filtro.cad=\'' + t.tabela + '\';render()">' + esc(t.titulo) + '</button>').join('') + '</div>' +
-    '<div class="muted">' + (atual === 'Empresas' ? 'Todas as filiais' : esc(nomeFilial())) + ' · ' + l.length + ' registro(s)</div>' +
+    '<div class="muted">' + (atual === 'Empresas' || (atual === 'Usuarios' && S.boot.usuario.perfil === 'Admin') ? 'Todas as filiais' : esc(nomeFilial())) + ' · ' + l.length + ' registro(s)</div>' +
     '<div class="tbl-box"><table class="t"><thead><tr>' + campos.map(c => '<th>' + esc(c.r) + '</th>').join('') + (cfg.campos.length && atual !== 'Empresas' ? '<th>Filial</th>' : '') + '</tr></thead><tbody>' +
     (l.length ? l.map(r => '<tr class="clic" onclick="formCad(\'' + atual + '\',\'' + esc(r[cfg.id]) + '\')">' + campos.map(c => '<td>' + esc(c.t === 'data' ? fData(r[c.k]) : c.t === 'numero' && c.k !== 'ano' && c.k !== 'idEmpresa' && c.k !== 'ordem' ? fN(r[c.k]) : r[c.k]) + '</td>').join('') +
       (atual !== 'Empresas' ? '<td>' + (r.idEmpresa === 'TODAS' ? chip('Todas', 'azul') : '<span class="muted">' + esc(siglaDe(r.idEmpresa)) + '</span>') + '</td>' : '') + '</tr>').join('') : vazio('Nenhum registro.', campos.length + 1)) +
@@ -917,7 +917,9 @@ async function formCad(tabela, id) {
     if (!S.cache.cad || S.cache.cad.tabela !== tabela) S.cache.cad = { tabela: tabela, lista: await call('cad.listar', { tabela: tabela, idEmpresa: S.emp }) };
     r = S.cache.cad.lista.find(x => String(x[cfg.id]) === String(id)) || {};
   }
-  const todas = ['Servicos', 'ItensChecklist', 'Fornecedores'].indexOf(tabela) >= 0 && S.boot.usuario.perfil === 'Admin';
+  const admin = S.boot.usuario.perfil === 'Admin';
+  const todas = ['Servicos', 'ItensChecklist', 'Fornecedores'].indexOf(tabela) >= 0 && admin;
+  const filialUsuario = tabela === 'Usuarios' && admin;
   const campoHtml = c => {
     const v = r[c.k], idc = 'cf_' + c.k;
     let inp;
@@ -927,11 +929,14 @@ async function formCad(tabela, id) {
     return '<label class="campo"><span>' + esc(c.r) + (c.req ? ' *' : '') + '</span>' + inp + '</label>';
   };
   abrirModal(cabModal((id ? 'Editar · ' : 'Novo · ') + esc(cfg.titulo)) +
-    (tabela !== 'Empresas' ? '<div class="muted">Filial: ' + (r.idEmpresa === 'TODAS' ? 'todas' : esc(nomeFilial())) + '</div>' : '') +
+    (tabela !== 'Empresas' && !filialUsuario ? '<div class="muted">Filial: ' + (r.idEmpresa === 'TODAS' ? 'todas' : esc(nomeFilial())) + '</div>' : '') +
     '<div class="form">' + cfg.campos.map(campoHtml).join('') +
+    (filialUsuario ? '<label class="campo"><span>Filial *</span><select id="cf__filial">' +
+      opts(S.boot.empresas.map(e => ({ v: e.idEmpresa, t: (e.sigla ? e.sigla + ' · ' : '') + e.empresa })).concat([{ v: 'TODAS', t: 'Todas as filiais' }]),
+        r.idEmpresa !== undefined && r.idEmpresa !== null && r.idEmpresa !== '' ? String(r.idEmpresa) : S.emp) + '</select></label>' : '') +
     (todas ? '<label class="campo"><span>Vale para</span><select id="cf__todas">' + opts([{ v: '', t: 'Só esta filial' }, { v: 'TODAS', t: 'Todas as filiais' }], r.idEmpresa === 'TODAS' ? 'TODAS' : '') + '</select></label>' : '') +
     (tabela === 'Usuarios' && !id ? '<label class="campo"><span>Senha provisória *</span><input id="cf__senha" type="text" autocomplete="off"></label>' : '') + '</div>' +
-    (tabela === 'Usuarios' && !id ? '<div class="muted peq">No primeiro acesso o usuário define a própria senha.</div>' : '') +
+    (tabela === 'Usuarios' && !id ? '<div class="muted peq">No primeiro acesso o usuário define a própria senha.' + (filialUsuario ? ' O perfil Admin sempre vê todas as filiais.' : '') + '</div>' : '') +
     (tabela === 'Empilhadeiras' && id ? '<div class="alerta info peq">Trocou o painel ou o horímetro da máquina? Use “Troca de horímetro” para manter certas as horas até a preventiva.</div>' : '') +
     '<div class="acoes"><button class="btn pri" id="cf_b">Salvar</button>' +
     (tabela === 'Usuarios' && id ? '<button class="btn" onclick="definirSenha(\'' + esc(id) + '\')">Definir nova senha</button>' : '') +
@@ -940,7 +945,8 @@ async function formCad(tabela, id) {
     const reg = {}; cfg.campos.forEach(c => { const el = document.getElementById('cf_' + c.k); if (el && !el.disabled) reg[c.k] = el.value; });
     if (id) reg[cfg.id] = id;
     if (tabela === 'Empresas' && id) reg.idEmpresa = id;
-    if (todas) reg.idEmpresa = val('cf__todas') || r.idEmpresa || '';
+    if (filialUsuario) reg.idEmpresa = val('cf__filial');
+    else if (todas) reg.idEmpresa = val('cf__todas') || r.idEmpresa || '';
     else if (r.idEmpresa) reg.idEmpresa = r.idEmpresa;
     await call('cad.salvar', { tabela: tabela, idEmpresa: S.emp, registro: reg, senha: val('cf__senha'), editar: !!id });
     fecharModal(); toast('Salvo.');
@@ -991,7 +997,5 @@ async function vParametros() {
     toast('Parâmetros salvos.'); render();
   });
 }
-
-iniciar();
 
 iniciar();
