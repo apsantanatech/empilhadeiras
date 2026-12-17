@@ -148,3 +148,8 @@ table.t{width:100%;border-collapse:separate;border-spacing:0}
   .okn{min-width:50px}
   .it .row{gap:6px}
 }
+
+/* textos em maiúsculas (digitados e existentes); e-mail e senha ficam como são */
+input,textarea,select,.t td,.t th[scope=row],.chip,.card,.maqs button,.it .nm,.kanban .item,.usuario .nome,.alerta{text-transform:uppercase}
+input[type=email],input[type=password],input[type=date],input[type=time],.min,.min *{text-transform:none !important}
+input::placeholder,textarea::placeholder{text-transform:none}

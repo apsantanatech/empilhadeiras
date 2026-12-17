@@ -187,7 +187,7 @@ function montar() {
     '<div class="filiais" role="group" aria-label="Filial">' + S.boot.empresas.map(e =>
       '<button class="' + (e.idEmpresa === S.emp ? 'on' : '') + '" onclick="trocaFilial(\'' + esc(e.idEmpresa) + '\')" title="' + esc(e.empresa) + '">' + esc(e.sigla || e.empresa) + '</button>').join('') + '</div>' +
     '<div class="usuario"><span class="nome">' + esc(u.nome) + ' · ' + esc(u.perfil) + '</span>' +
-    '<button class="link" onclick="trocarSenha()">Senha</button><button class="link" onclick="sair()">Sair</button></div></div>' +
+    '<button class="link" onclick="trocarSenha()">Senha</button><button class="link" onclick="sair()">Sair</button><span class="peq" style="opacity:.6">v' + esc(S.boot.versao || '') + '</span></div></div>' +
     '<nav class="abas" aria-label="Módulos">' + abas.map(a => '<button class="' + (a.id === S.view ? 'on' : '') + '" onclick="ir(\'' + a.id + '\')">' + a.t + '</button>').join('') + '</nav>' +
     '</div></header><main id="conteudo"></main>';
   render();
@@ -876,7 +876,7 @@ async function vCadastros() {
     '<div class="chips">' + tabs.map(t => '<button class="' + (t.tabela === atual ? 'on' : '') + '" onclick="S.filtro.cad=\'' + t.tabela + '\';render()">' + esc(t.titulo) + '</button>').join('') + '</div>' +
     '<div class="muted">' + (atual === 'Empresas' || (atual === 'Usuarios' && S.boot.usuario.perfil === 'Admin') ? 'Todas as filiais' : esc(nomeFilial())) + ' · ' + l.length + ' registro(s)</div>' +
     '<div class="tbl-box"><table class="t"><thead><tr>' + campos.map(c => '<th>' + esc(c.r) + '</th>').join('') + (cfg.campos.length && atual !== 'Empresas' ? '<th>Filial</th>' : '') + '</tr></thead><tbody>' +
-    (l.length ? l.map(r => '<tr class="clic" onclick="formCad(\'' + atual + '\',\'' + esc(r[cfg.id]) + '\')">' + campos.map(c => '<td>' + esc(c.t === 'data' ? fData(r[c.k]) : c.t === 'numero' && c.k !== 'ano' && c.k !== 'idEmpresa' && c.k !== 'ordem' ? fN(r[c.k]) : r[c.k]) + '</td>').join('') +
+    (l.length ? l.map(r => '<tr class="clic" onclick="formCad(\'' + atual + '\',\'' + esc(r[cfg.id]) + '\')">' + campos.map(c => '<td' + (c.k === 'email' ? ' class="min"' : '') + '>' + esc(c.t === 'data' ? fData(r[c.k]) : c.t === 'numero' && c.k !== 'ano' && c.k !== 'idEmpresa' && c.k !== 'ordem' ? fN(r[c.k]) : r[c.k]) + '</td>').join('') +
       (atual !== 'Empresas' ? '<td>' + (r.idEmpresa === 'TODAS' ? chip('Todas', 'azul') : '<span class="muted">' + esc(siglaDe(r.idEmpresa)) + '</span>') + '</td>' : '') + '</tr>').join('') : vazio('Nenhum registro.', campos.length + 1)) +
     '</tbody></table></div>';
 }
@@ -925,7 +925,7 @@ async function formCad(tabela, id) {
     let inp;
     if (c.o) inp = '<select id="' + idc + '">' + opts(c.o, v === undefined || v === null ? (c.k === 'ativo' ? 'Sim' : '') : v, c.req ? 'Selecione…' : '—') + '</select>';
     else if (c.t === 'data') inp = '<input id="' + idc + '" type="date" value="' + (v ? isoDia(new Date(v)) : '') + '">';
-    else inp = '<input id="' + idc + '" ' + (c.t === 'numero' ? 'inputmode="decimal" ' : '') + 'value="' + esc(v) + '"' + (id && tabela === 'Empresas' && c.k === 'idEmpresa' ? ' disabled' : '') + '>';
+    else inp = '<input id="' + idc + '" ' + (c.t === 'numero' ? 'inputmode="decimal" ' : '') + (c.k === 'email' ? 'type="email" autocapitalize="off" ' : '') + 'value="' + esc(v) + '"' + (id && tabela === 'Empresas' && c.k === 'idEmpresa' ? ' disabled' : '') + '>';
     return '<label class="campo"><span>' + esc(c.r) + (c.req ? ' *' : '') + '</span>' + inp + '</label>';
   };
   abrirModal(cabModal((id ? 'Editar · ' : 'Novo · ') + esc(cfg.titulo)) +
