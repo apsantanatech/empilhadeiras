@@ -442,7 +442,9 @@ function lerQR(titulo) {
       '<div class="muted" id="leitor_msg" style="text-align:center">Aponte a câmera para o QR Code.</div>');
     $('#qr_x').onclick = () => fim(null);
     $('#modal').onclick = e => { if (e.target === $('#modal')) fim(null); };
-    if (!window.Html5Qrcode) { $('#leitor_msg').textContent = 'Leitor de câmera indisponível neste endereço. Use o leitor do coletor ou digite o código.'; return; }
+    carregarLib('Html5Qrcode', ['lib/html5-qrcode.min.js', 'html5-qrcode.min.js', 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js']).then(ok => {
+    if (feito) return;
+    if (!ok) { $('#leitor_msg').textContent = 'Não foi possível carregar o leitor de câmera (verifique a internet). Use o leitor do coletor ou digite o código.'; return; }
     const l = new Html5Qrcode('leitor');
     LEITOR_ = l;
     l.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => { const t = Math.floor(Math.min(w, h) * 0.7); return { width: t, height: t }; } },
@@ -452,7 +454,18 @@ function lerQR(titulo) {
         $('#leitor_msg').innerHTML = 'Não foi possível abrir a câmera. Libere a câmera para este site nas permissões do navegador' +
           (API_URL ? '' : ' (dentro do Google Apps Script a câmera não funciona: use o endereço do GitHub)') + ', ou use o leitor do coletor / digite o código.';
       });
+    });
   });
+}
+
+/** Garante que uma biblioteca esteja carregada: tenta a cópia local e, se faltar, a da internet. */
+function carregarLib(global, fontes) {
+  if (window[global]) return Promise.resolve(true);
+  return fontes.reduce((p, src) => p.then(ok => ok || new Promise(res => {
+    const sc = document.createElement('script');
+    sc.src = src; sc.onload = () => res(!!window[global]); sc.onerror = () => { sc.remove(); res(false); };
+    document.head.appendChild(sc);
+  })), Promise.resolve(false));
 }
 
 function novoIdLocal() { const a = new Uint8Array(4); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => a[i] = Math.random() * 256); return Array.from(a, b => ('0' + b.toString(16)).slice(-2)).join(''); }
@@ -870,7 +883,11 @@ async function vCadastros() {
 /** Abre uma página de etiquetas com QR (crachá, máquina ou bateria) pronta para imprimir. */
 function etiquetasQR() {
   const c = S.cache.cad; if (!c) return;
-  if (!window.qrcode) return toast('Gerador de QR indisponível. Verifique a internet.', true);
+  if (!window.qrcode) {
+    carregarLib('qrcode', ['lib/qrcode.js', 'qrcode.js', 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'])
+      .then(ok => ok ? etiquetasQR() : toast('Gerador de QR indisponível. Verifique a internet.', true));
+    return;
+  }
   const cfg = { Empilhadeiras: { p: 'EMP', id: 'idEmpilhadeira', t: r => r.codigo, s: r => [r.marca, r.modelo].filter(Boolean).join(' '), ok: r => r.status !== 'Inativa' },
     Baterias: { p: 'BAT', id: 'idBateria', t: r => r.codigo, s: r => [r.marca, r.serie].filter(Boolean).join(' · '), ok: r => r.status !== 'Baixada' },
     Operadores: { p: 'OPE', id: 'idOperador', t: r => r.nome, s: r => r.matricula ? 'Matrícula ' + r.matricula : '', ok: r => r.status !== 'Inativo' } }[c.tabela];
@@ -974,5 +991,7 @@ async function vParametros() {
     toast('Parâmetros salvos.'); render();
   });
 }
+
+iniciar();
 
 iniciar();
